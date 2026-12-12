@@ -62,7 +62,7 @@ def create_app(root: Path | None = None) -> FastAPI:
                 store.write("runs", entry["id"], record)
         yield
         for runner in runners.values():
-            runner.stop.set()
+            runner.control("stop")
         await asyncio.gather(*tasks.values(), return_exceptions=True)
 
     app = FastAPI(title="Clocktower Lab", lifespan=lifespan)
@@ -113,7 +113,14 @@ def create_app(root: Path | None = None) -> FastAPI:
     @app.get("/api/bootstrap")
     def bootstrap():
         preferred = store.path("configs", "next-game")
-        initial = GameConfig.model_validate_json(preferred.read_text()) if preferred.exists() else demo_config()
+        if preferred.exists():
+            initial = GameConfig.model_validate_json(preferred.read_text())
+        else:
+            initial = demo_config()
+            initial.conversations.rounds = 1
+            initial.conversations.max_message_chars = 500
+            initial.limits.action_retries = 1
+            initial.defaults.timeout_seconds = 45
         return {
             "config": initial.model_dump(),
             "roles": [asdict(r) for r in ROLES.values()],
@@ -152,7 +159,11 @@ def create_app(root: Path | None = None) -> FastAPI:
     def validate_config(config: GameConfig):
         for p in config.players:
             store.personas.read(p.persona)
-        return {"valid": True, "models": {p.id: config.model_for(p).model_dump() for p in config.players}}
+        return {
+            "valid": True,
+            "config": config.model_dump(),
+            "models": {p.id: config.model_for(p).model_dump() for p in config.players},
+        }
 
     @app.post("/api/models")
     async def provider_models(config: ModelConfig):
@@ -188,24 +199,38 @@ def create_app(root: Path | None = None) -> FastAPI:
         return export_archive(store.read("runs", key))
 
     @app.post("/api/runs")
-    async def start(config: GameConfig):
+    async def start(config: GameConfig, paused: bool = False):
         if any(not t.done() for t in tasks.values()):
             raise HTTPException(status_code=409, detail="Stop the current run before starting another")
         runner = Runner(config, store)
+        runner.paused = paused
         runner.save()
         runners[runner.id] = runner
         tasks[runner.id] = asyncio.create_task(runner.run())
         return {"id": runner.id}
 
     @app.get("/api/runs/{key}")
-    def run(key: str, view: str = "public"):
-        return project_run(store.read("runs", key), view)
+    async def run(key: str, view: str = "public"):
+        data = project_run(store.read("runs", key), view)
+        runner = runners.get(key)
+        if runner and not tasks[key].done():
+            data["paused"] = runner.paused
+            if view == "omniscient" and runner.engine.pending:
+                decision = runner.engine.pending
+                data["turn"] = {
+                    "number": runner.turns + 1,
+                    "player": decision.player,
+                    "kind": decision.kind,
+                    "waiting": runner.waiting,
+                }
+        return data
 
-    @app.post("/api/runs/{key}/stop")
-    def stop(key: str):
-        if key in runners:
-            runners[key].stop.set()
-        return {"stopping": True}
+    @app.post("/api/runs/{key}/{command}")
+    async def control(key: str, command: str):
+        if key not in runners or tasks[key].done():
+            raise HTTPException(status_code=409, detail="Run is not active")
+        runners[key].control(command)
+        return {"stopping": command == "stop"}
 
     app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web")
     return app

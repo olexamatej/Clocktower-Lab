@@ -12,13 +12,33 @@ from pydantic import ValidationError
 from .archives import export_archive, import_archive
 from .config import GameConfig, ModelConfig, demo_config
 from .personas import validate_persona
-from .providers import HTTPProvider
+from .providers import ENDPOINTS, HTTPProvider
 from .runner import Runner
 from .storage import Store
 
 
+def load_pi_einfra():
+    if os.getenv("E_INFRA_API_TOKEN"):
+        return
+    try:
+        pi = json.loads((Path.home() / ".pi/agent/models.json").read_text())["providers"]["einfra"]
+        key = pi["apiKey"]
+        if (
+            pi["baseUrl"].rstrip("/") != ENDPOINTS["einfra"]
+            or not isinstance(key, str)
+            or not key
+            or key.startswith("!")
+            or any(c.isspace() for c in key)
+        ):
+            raise ValueError
+        os.environ["E_INFRA_API_TOKEN"] = os.getenv(key, key)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        raise SystemExit("Cannot load Pi e-INFRA credentials. Set E_INFRA_API_TOKEN.") from None
+
+
 def main():
     parser = argparse.ArgumentParser(prog="clocktower")
+    parser.add_argument("--pi-einfra", action="store_true", help="Read e-INFRA credentials from local Pi")
     parser.add_argument("--data", type=Path, default=Path(os.getenv("CLOCKTOWER_DATA", "data")))
     sub = parser.add_subparsers(dest="command", required=True)
     web = sub.add_parser("web", help="Start the complete local web application")
@@ -54,6 +74,8 @@ def main():
     imported = sub.add_parser("import-run", help="Import a run archive as a new replay without starting models")
     imported.add_argument("archive", type=Path)
     args = parser.parse_args()
+    if args.pi_einfra:
+        load_pi_einfra()
     store = Store(args.data)
     try:
         if args.command == "resume":

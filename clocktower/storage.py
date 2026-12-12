@@ -86,6 +86,7 @@ def project_run(run: dict, viewer: str) -> dict:
         {
             "id": p["id"],
             "name": p["name"],
+            "icon": p.get("icon"),
             "model": run["models"][p["id"]]["model"],
             "provider": run["models"][p["id"]]["provider"],
         }

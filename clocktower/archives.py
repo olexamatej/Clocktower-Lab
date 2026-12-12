@@ -80,6 +80,11 @@ def validate_event(event, ids):
     if event.kind == "nomination":
         reference(d.get("nominator"))
         reference(d.get("nominee"))
+    if event.kind == "ballot":
+        require("votes", dict)
+        for voter, target in d["votes"].items():
+            reference(voter)
+            reference(target)
     if event.kind == "vote":
         require("votes", dict)
         for player, vote in d["votes"].items():

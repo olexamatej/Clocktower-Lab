@@ -14,38 +14,81 @@
   <body>
     <header>
       <div class="brand">
-        <span class="sigil">◷</span>
-        <div><strong>Clocktower Lab</strong><small>Autonomous social deduction</small></div>
+        <svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M16 1v5M5 18l11-13 11 13H5Zm3 0v15h16V18M4 33h24"/>
+          <circle cx="16" cy="25" r="5"/><path d="M16 21.5V25l2 1.5M3 5v6M0 8h6M28 10v4m-2-2h4"/>
+        </svg>
+        Clocktower Lab
       </div>
       <nav aria-label="Main">
-        <button data-tab="setup" class="active">Game setup</button
-        ><button data-tab="personas">Personas</button><button data-tab="runs">Run archive</button>
+        <button data-tab="setup" class="active">Game setup</button>
+        <button data-tab="viewer" hidden>Table</button>
+        <button data-tab="personas">Personas</button>
+        <button data-tab="runs">Run archive</button>
       </nav>
-      <span class="local">LOCAL WORKSPACE</span>
+      <span class="local">Local</span>
     </header>
     <div id="notice" role="status" aria-live="polite" hidden></div>
     <main>
       <section id="setup" class="page">
         <div class="page-heading">
-          <div>
-            <p class="eyebrow">SOCIAL DEDUCTION · 5–15 PLAYERS</p>
-            <h1>Assemble the town.</h1>
-          </div>
+          <label class="game-name">
+            <input id="config-name" aria-label="Configuration name" maxlength="100" placeholder="Name your game" />
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>
+          </label>
           <div class="actions">
-            <button id="validate">Validate</button><button id="save-config">Save configuration</button
-            ><button id="launch" class="primary">Start game <span>▶</span></button>
+            <button data-open="saved-dialog">Load</button>
+            <button id="save-config">Save configuration</button>
           </div>
         </div>
         <div class="setup-layout">
           <aside class="panel settings">
-            <h2>The game</h2>
-            <label>Scenario<select id="script"><option value="trouble_brewing">Trouble Brewing</option><option value="bad_moon_rising">Bad Moon Rising</option><option value="sects_and_violets">Sects &amp; Violets</option></select></label>
-            <p id="sv-setup-help" class="help" hidden>Sects &amp; Violets currently supports a fixed ten-player roster, shuffled between seats: Clockmaker, Dreamer, Flowergirl, Town Crier, Oracle, Seamstress, Sage, Evil Twin, Witch, and Vortox. Other characters are available as bluff references only.</p>
-            <label>Configuration name<input id="config-name" /></label>
-            <div class="two">
-              <label>Players<input id="player-count" type="number" min="5" max="15" /></label
-              ><label>Seed<input id="seed" type="number" /></label>
+            <label class="scene">
+              <span>Scenario</span>
+              <select id="script"><option value="trouble_brewing">Trouble Brewing</option><option value="bad_moon_rising">Bad Moon Rising</option><option value="sects_and_violets">Sects &amp; Violets</option><option value="mestecko_palermo">Mestečko Palermo</option></select>
+            </label>
+            <div class="settings-body">
+              <p id="palermo-help" class="help" hidden>Mafia, a detective and citizens. Only survivors vote.</p>
+              <p id="sv-setup-help" class="help" hidden>This scenario uses a fixed ten-player roster.</p>
+              <div class="setting-row">
+                <label for="player-count">Players</label>
+                <div class="counter">
+                  <button id="fewer" aria-label="Remove last player">−</button>
+                  <input id="player-count" type="number" min="5" max="15" />
+                  <button id="more" aria-label="Add player">+</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label for="preset">Models</label>
+                <select id="preset">
+                  <option value="demo">Offline demo</option>
+                  <option value="pi">e-INFRA · Kimi</option>
+                  <option value="mix">e-INFRA · Mix</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <p id="model-hint" class="help" hidden></p>
+              <button id="advanced" data-open="settings-dialog" class="quiet">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+                Advanced settings
+              </button>
+              <div class="start">
+                <button id="manual-launch">Start paused</button>
+                <button id="launch" class="primary"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M2 1v12l11-6z"/></svg>Start game</button>
+              </div>
             </div>
+          </aside>
+          <section class="panel roster">
+            <div class="section-heading">
+              <h2>Players <span id="player-total"></span></h2>
+              <span class="muted" id="roster-note">Select a player to edit</span>
+            </div>
+            <div id="players"></div>
+          </section>
+        </div>
+      </section>
+      <dialog id="saved-dialog">
+        <div class="section-heading"><h2>Configurations</h2><button class="close" aria-label="Close">×</button></div>
             <label
               >Saved configurations<select id="saved-config">
                 <option value="">Choose configuration…</option>
@@ -58,8 +101,21 @@
                 >Import JSON<input type="file" id="import-config" accept=".json" hidden
               /></label>
             </div>
-            <details open>
-              <summary>Conversations & limits</summary>
+
+      </dialog>
+      <dialog id="settings-dialog">
+        <div class="section-heading"><h2>Advanced settings</h2><button class="close" aria-label="Close">×</button></div>
+        <div class="switcher">
+          <button data-settings="models" class="active">Model</button>
+          <button data-settings="limits">Game limits</button>
+          <button data-settings="rules">Rules</button>
+        </div>
+        <section id="models">
+          <div class="actions"><button id="pi-preset">Use Pi · e-INFRA defaults</button><p id="pi-status" class="help"></p></div>
+          <div id="defaults-editor"></div>
+        </section>
+        <section id="limits" hidden>
+          <label>Seed<input id="seed" type="number" /></label>
               <div class="two">
                 <label>Conversation rounds<input id="rounds" type="number" min="0" max="20" /></label
                 ><label>Maximum days<input id="max-days" type="number" min="1" max="100" /></label
@@ -72,9 +128,11 @@
                 /></label>
               </div>
               <label class="check"><input id="whispers" type="checkbox" /> Allow private conversations</label>
-            </details>
+
+        </section>
+        <section id="rules" hidden>
             <details>
-              <summary>Storyteller policy</summary>
+              <summary id="policy-label">Storyteller policy</summary>
               <label>Godfather Outsider change<select id="godfather-outsiders"><option value="1">Add one Outsider</option><option value="-1">Remove one Outsider</option></select></label>
               <label>Pacifist protection<select id="pacifist-save"><option value="random">Seeded choice</option><option value="always">Always save</option><option value="never">Never save</option></select></label>
               <label>Shabaloth regurgitation<select id="regurgitate"><option value="random">Seeded choice</option><option value="always">Whenever possible</option><option value="never">Never</option></select></label>
@@ -104,40 +162,25 @@
               >
             </details>
             <details>
-              <summary>Shared model defaults</summary>
-              <div id="defaults-editor"></div>
-            </details>
-            <details>
               <summary>Character setup</summary>
               <label class="check"
                 ><input id="manual-roles" type="checkbox" /> Select characters per seat</label
               ><label class="check"
                 ><input id="shuffle-roles" type="checkbox" /> Shuffle selected characters</label
               >
-              <p class="help">
+              <p id="distribution" class="help">
                 Standard distribution is enforced, including Baron and Godfather setup changes. With 5–6 players,
                 evil receives no team information or bluffs.
               </p>
             </details>
-          </aside>
-          <div>
-            <div class="section-heading">
-              <h2>Players <span id="player-total"></span></h2>
-              <span class="muted">Clockwise seating · independent minds</span>
-            </div>
-            <div id="players" class="players"></div>
-            <p class="help">
-              Credentials stay on the backend. Set environment variables before starting the app. Each saved
-              seat gets its own editable Markdown persona.
-            </p>
-          </div>
-        </div>
-      </section>
+
+        </section>
+        <footer><button id="validate">Validate</button><button class="primary close">Done</button></footer>
+      </dialog>
       <section id="personas" class="page" hidden>
         <div class="page-heading">
           <div>
-            <p class="eyebrow">PERSONALITY, NOT PRIVILEGE</p>
-            <h1>Voices around the table.</h1>
+            <h1>Personas</h1>
           </div>
           <button id="new-persona" class="primary">Create persona</button>
         </div>
@@ -150,8 +193,7 @@
       <section id="runs" class="page" hidden>
         <div class="page-heading">
           <div>
-            <p class="eyebrow">THE RECORD</p>
-            <h1>Every night. Every decision.</h1>
+            <h1>Run archive</h1>
           </div>
           <div class="actions"><label class="button">Import run<input id="import-run" type="file" accept=".json,application/json" hidden /></label><button id="refresh-runs">Refresh archive</button></div>
         </div>
@@ -164,59 +206,86 @@
             <h1 id="run-title">Game</h1>
           </div>
           <div class="actions">
-            <label
-              >Perspective<select id="perspective">
-                <option value="public">Public</option>
-                <option value="omniscient">Storyteller · all roles</option>
-              </select></label
-            ><button id="stop-run" class="danger">Stop game</button
-            ><button id="export-full-run" title="Includes all roles, private messages, and personas">Export full game</button><button id="download-run">Export visible events</button>
+            <select id="perspective" aria-label="Perspective">
+              <option value="public">Public view</option>
+              <option value="omniscient">Storyteller</option>
+            </select>
+            <button data-open="info-dialog">Game details</button>
           </div>
         </div>
-        <div id="scenario" class="panel scenario"></div>
+        <div class="actions panel" id="run-controls" hidden>
+          <strong id="turn-status"></strong>
+          <button id="pause-run">Pause game</button>
+          <button id="step-run" class="primary">Run one decision</button>
+          <button id="stop-run" class="danger">Stop game</button>
+        </div>
         <div id="result-banner" class="result" hidden></div>
         <div class="viewer-layout">
-          <div class="viewer-sidebar">
-            <section id="game-master" class="panel game-master" aria-label="Game Master"></section>
-            <div id="seating" class="seating panel"></div>
-            <div class="panel playback">
-              <div class="actions">
-                <button id="rewind" aria-label="Rewind">|◀</button><button id="play">Play</button
-                ><button id="step" aria-label="Next event">▶|</button><button id="live">Latest</button
-                ><select id="speed" aria-label="Playback speed">
-                  <option value="1000">1×</option>
-                  <option value="300">3×</option>
-                  <option value="100">10×</option>
-                </select>
+          <section class="panel board">
+            <div id="board-header" class="section-heading" hidden><h2>Table</h2></div>
+            <div id="seating" class="seating"></div>
+            <div class="playback">
+              <div class="section-heading">
+                <span id="phase-label"></span><span id="position"></span>
               </div>
               <input id="scrubber" type="range" min="0" value="0" aria-label="Event position" />
-              <div class="section-heading"><span id="position"></span><span id="phase-label"></span></div>
+              <div class="transport">
+                <button id="rewind" aria-label="Rewind" title="Rewind">|◀</button>
+                <button id="previous" aria-label="Previous event" title="Previous">◀</button>
+                <button id="play" class="primary">Play</button>
+                <button id="step" aria-label="Next event" title="Next">▶</button>
+                <button id="live">Latest</button>
+                <select id="speed" aria-label="Playback speed">
+                  <option value="4000">0.25×</option><option value="2000">0.5×</option><option selected value="1000">1×</option>
+                  <option value="500">2×</option><option value="333">3×</option>
+                  <option value="100">10×</option>
+                </select>
+                <select id="unit" aria-label="Replay by">
+                  <option value="event">Event</option><option value="phase">Phase</option><option value="decision">Decision</option>
+                </select>
+              </div>
             </div>
-            <section id="role-roster" class="panel role-roster" aria-label="Player roles"></section>
-            <details class="panel role-guide"><summary id="role-guide-title">Character guide</summary><div id="role-guide"></div></details>
-            <div id="usage" class="panel" hidden></div>
-          </div>
-          <div class="panel timeline-panel">
+          </section>
+          <section class="panel timeline-panel" id="chat-panel">
             <div class="section-heading">
-              <h2>Town conversation</h2>
-              <label
-                >Filter<select id="event-filter">
-                  <option value="all">Conversation</option>
+              <h2>Conversation</h2>
+              <div id="chat-tools" class="actions">
+              <select id="event-filter" aria-label="Filter events">
+                  <option value="all">Highlights</option>
+                  <option value="turns">With decisions</option>
                   <option value="audit">Detailed log</option>
-                  <option value="message">Conversations</option>
+                  <option value="message">Messages</option>
                   <option value="gm">Game Master</option>
                   <option value="nomination">Nominations</option>
                   <option value="vote">Votes</option>
                   <option value="death">Deaths</option>
                   <option value="information">Private information</option>
                   <option value="action">Role actions</option>
-                </select></label
-              >
+                </select>
+                <button id="toggle-chat" aria-controls="chat-panel" aria-expanded="true" aria-label="Minimize chat" title="Minimize chat and show speech bubbles">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16m-7-11 3 3-3 3"/>
+                  </svg>
+                  <span hidden>Show chat</span>
+                </button>
+              </div>
             </div>
-            <p class="help">Speaker → recipient · Whispers are private. Gold announcements come from the Game Master.</p>
             <div id="timeline" role="log" aria-label="Game conversation"></div>
-          </div>
+          </section>
         </div>
+        <dialog id="info-dialog">
+          <div class="section-heading"><h2>Game details</h2><button class="close" aria-label="Close">×</button></div>
+          <div class="actions">
+            <button id="export-full-run" title="Includes all roles, private messages, and personas">Export full game</button>
+            <button id="download-run">Export visible events</button>
+          </div>
+          <div id="scenario"></div>
+          <details><summary>Latest announcement</summary><section id="game-master"></section></details>
+            <section id="role-roster" class="panel role-roster" aria-label="Player roles"></section>
+            <details class="panel role-guide"><summary id="role-guide-title">Character guide</summary><div id="role-guide"></div></details>
+            <div id="usage" class="panel" hidden></div>
+
+        </dialog>
       </section>
     </main>
     <dialog id="persona-dialog">

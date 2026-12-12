@@ -275,3 +275,17 @@ def test_butler_vote_menu_does_not_disclose_poisoning():
             return d.options[0]
 
         drive(e._nominate(e.players[0], e.players[1]), vote)
+
+
+def test_dead_vote_is_only_spent_when_the_ballot_is_revealed():
+    engine = game(["soldier", "monk", "chef", "poisoner", "imp"])
+    target, dead, observer, _, nominator = engine.players
+    dead.alive = dead.public_alive = False
+    ballot = engine._nominate(nominator, target)
+    assert next(ballot).player == dead.id
+    assert ballot.send({"type": "vote", "yes": True}).player == observer.id
+    assert engine.observation(observer.id)["players"][1]["dead_vote"]
+    with pytest.raises(StopIteration):
+        while True:
+            ballot.send({"type": "vote", "yes": False})
+    assert not dead.dead_vote

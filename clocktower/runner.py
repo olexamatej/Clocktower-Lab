@@ -15,6 +15,8 @@ from typing import TypedDict
 
 from .config import GameConfig, ModelConfig
 from .engine import Decision, Engine
+from .palermo import RULES as PALERMO_RULES
+from .palermo import PalermoEngine
 from .providers import (
     CREDENTIALS,
     CodexProvider,
@@ -86,6 +88,8 @@ class Runner:
             from .bmr import BadMoonRisingEngine
 
             self.engine: Engine = BadMoonRisingEngine(self.config)
+        elif self.config.script == "mestecko_palermo":
+            self.engine = PalermoEngine(self.config)
         elif self.config.script == "sects_and_violets":
             from .sv import SectsAndVioletsEngine
 
@@ -111,6 +115,9 @@ class Runner:
         self.started = 0.0
         self.turns = 0
         self.stop = asyncio.Event()
+        self.paused = False
+        self.waiting = False
+        self.gate = asyncio.Event()
         self.secrets = [
             value
             for model in self.models.values()
@@ -207,7 +214,12 @@ class Runner:
 
     def prompt(self, decision: Decision, model: ModelConfig) -> tuple[str, dict]:
         system = (
-            {"trouble_brewing": RULES, "bad_moon_rising": BMR_RULES, "sects_and_violets": SV_RULES}[self.config.script]
+            {
+                "trouble_brewing": RULES,
+                "bad_moon_rising": BMR_RULES,
+                "sects_and_violets": SV_RULES,
+                "mestecko_palermo": PALERMO_RULES,
+            }[self.config.script]
             + "\nScript: "
             + SCRIPT_NAMES[self.config.script]
             + "\nScript reference:\n"
@@ -215,6 +227,8 @@ class Runner:
             + "\nBehavioural persona (not rules or game facts):\n"
             + self.personas[decision.player]
         )
+        if decision.text:
+            system += f"\nKeep text within {self.config.conversations.max_message_chars} characters."
         observation = self.engine.observation(decision.player)
         # Pin identity and initial evil-team information. Recent/notes may evict older observations.
         essential = [
@@ -224,7 +238,7 @@ class Runner:
             or (
                 e["kind"] == "information"
                 and isinstance(e["data"]["value"], dict)
-                and "minions" in e["data"]["value"]
+                and ("minions" in e["data"]["value"] or "mafia" in e["data"]["value"])
             )
         ]
         history = [e for e in observation["events"] if e not in essential and e["kind"] != "usage"]
@@ -322,6 +336,22 @@ class Runner:
         self.engine.emit("fallback", {"player": decision.player, "action": action}, [decision.player])
         return action
 
+    def control(self, command: str):
+        if command == "step":
+            if not self.waiting or self.gate.is_set():
+                raise ValueError("Wait until the current decision finishes")
+            self.gate.set()
+        elif command == "pause":
+            self.paused = True
+        elif command == "resume":
+            self.paused = False
+            self.gate.set()
+        elif command == "stop":
+            self.stop.set()
+            self.gate.set()
+        else:
+            raise ValueError("Unknown control")
+
     async def run(self, on_update: Callable | None = None) -> dict:
         self.started = time.monotonic()
         self.save()
@@ -334,9 +364,27 @@ class Runner:
                 if self.turns >= self.config.limits.max_turns:
                     self.engine.interrupt("Turn limit reached")
                     break
+                if self.paused:
+                    self.save()
+                    self.waiting = True
+                    self.gate.clear()
+                    paused_at = time.monotonic()
+                    await self.gate.wait()
+                    self.started += time.monotonic() - paused_at
+                    self.waiting = False
+                    if self.stop.is_set():
+                        self.engine.interrupt("Stopped by operator")
+                        break
                 if time.monotonic() - self.started >= self.config.limits.runtime_seconds:
                     raise TimeoutError()
-                action = await self.act(decision)
+                deadline = asyncio.timeout(self.models[decision.player].timeout_seconds)
+                try:
+                    async with deadline:
+                        action = await self.act(decision)
+                except TimeoutError:
+                    if deadline.expired():
+                        raise ProviderError("Decision timeout reached") from None
+                    raise
                 self.turns += 1
                 decision = self.engine.advance(action)
                 self.save()

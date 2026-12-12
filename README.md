@@ -17,10 +17,34 @@ Open **http://127.0.0.1:8000**. The single `clocktower web` command starts the b
 
 The default configuration uses the offline mock provider. Click **Start game** without any API keys. A completed game has a rules-based good/evil result. A stopped or resource-limited game is **interrupted**, with no winner.
 
+## Pi and e-INFRA
+
+Run `clocktower --pi-einfra web` to read the e-INFRA key from `~/.pi/agent/models.json` into the backend process. An existing `E_INFRA_API_TOKEN` takes precedence. The loader accepts the standard e-INFRA endpoint and never executes Pi key commands. Use a separate credential variable for a custom endpoint.
+
+**Use Pi · e-INFRA defaults** selects `kimi-k3` with 1,024 total output tokens, 500 message characters and 45 seconds per decision. Player overrides still apply. For a five-model game, import [palermo-einfra.json](examples/palermo-einfra.json). It includes the five Pi model IDs and no credentials. Check current availability with `clocktower --pi-einfra models einfra`.
+
+**Response limits** applies to shared defaults or individual seats. The decision timeout includes retries and interrupts the game on expiry. HTTP models receive a total output cap. Reasoning can exhaust it before a JSON action is produced. **Separate thinking cap** sends the optional `thinking_token_budget` parameter to compatible backends. Leave it disabled unless the selected server supports it. Codex uses a token reservation and accepts reasoning effort under generation parameters.
+
+New browser games default to seven offline players, one discussion round, 500 characters per message, a 45-second decision limit and one action retry. **Models** switches the whole table between the offline demo, Kimi and a rotating mix of the five Pi models. Expand a player to customize their seat. **Advanced settings** groups model settings, game limits and rules. **Load** opens saved configurations and JSON import.
+
+## Live decisions and replay
+
+One player acts at a time. Discussion follows seating order, with each speaker seeing earlier public messages and their own private information. Ballots are collected privately and announced together.
+
+**Start paused** opens Storyteller view before the first decision. **Run one decision** allows a single action, including any retries. **Pause game** lets the current decision finish. Paused time is excluded from the runtime limit. **Resume game** returns to automatic play. **Stop game** interrupts the run.
+
+Playback controls only change the inspected history. Use the arrows, speed selector (0.25× through 10×), and **Replay by** to navigate filtered events, phases or whole decisions with their consequences. Decision replay requires Storyteller view. Edit the animal icon beside a player's name to use your own emoji or initials.
+
+Use the panel icon next to **Conversation** to minimize chat. The latest matching line appears above its speaker. Select **Messages** to step through speech only. **Show chat** restores the timeline at the current position. Public speech is teal, whispers purple, private role information pink, nominations and votes blue, deaths red and announcements gold. **Game details** contains the roster, character guide, usage where available and exports.
+
+## Mestečko Palermo
+
+Select this scenario for 5–15 players. One seat in every four is Mafia, one player is the Detective and the rest are Citizens. The first surviving Mafia member chooses the night's victim. The Detective privately checks another player before dawn. Only survivors can discuss and vote. The opening speaker rotates. A unique plurality removes a player and a tie spares everyone. Town wins when all Mafia are out. Mafia wins at parity.
+
 ## Web workflow
 
 1. Choose 5–15 players, names and clockwise seating. Leave random character selection enabled, or choose a legal Trouble Brewing composition under **Character setup**.
-2. Select each player's provider and model. Expand **Endpoint, generation & memory** for endpoint URL, credential environment-variable name, output/context limits, timeouts, retries, prices, memory and generation parameters. Per-player settings inherit shared defaults. Clearing an inherited generation field explicitly removes it for that player (`null` in JSON overrides).
+2. Select each player's provider and model. Expand **Endpoint, generation & memory** for endpoint URL, credential environment-variable name, context limits, retries, prices, memory and generation parameters. Per-player settings inherit shared defaults. Clearing an inherited generation field explicitly removes it for that player (`null` in JSON overrides).
 3. Select a persona and click **Edit**. The guided editor and Markdown editor modify the same document. Preview it or import an existing `.md`. Editing a template creates a copy. Saving a configuration ensures every player has a different file.
 4. Adjust storyteller policy, seed, conversation rounds, private conversations and resource limits. **Validate** gives actionable errors. Save, duplicate, import or export configurations.
 5. Start the game and inspect the seating view and timeline. Select a perspective, filter events, stop a live game, or use rewind, step, playback speed and the position slider. Previous runs appear in **Run archive**.

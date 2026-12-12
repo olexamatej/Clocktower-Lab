@@ -65,6 +65,8 @@ class HTTPProvider:
         elif secret:
             headers["Authorization"] = f"Bearer {secret}"
         base = config.base_url or ENDPOINTS.get(config.provider, "")
+        if name == CREDENTIALS["einfra"] and base.rstrip("/") != ENDPOINTS["einfra"]:
+            raise ProviderError("Use a separate credential variable for custom endpoints")
         return base.rstrip("/"), headers
 
     async def request(self, config: ModelConfig, method: str, path: str, payload: dict | None = None) -> dict:
@@ -231,6 +233,7 @@ class CodexProvider:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.DEVNULL,
                     cwd=directory,
+                    env={k: v for k, v in os.environ.items() if k not in CREDENTIALS.values()},
                     start_new_session=True,
                 )
             except FileNotFoundError:

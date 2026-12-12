@@ -375,3 +375,31 @@ SECTS_AND_VIOLETS = Script(
 )
 SCRIPTS[SECTS_AND_VIOLETS.id] = SECTS_AND_VIOLETS
 SCRIPT_NAMES[SECTS_AND_VIOLETS.id] = "Sects & Violets"
+
+PALERMO = Script(
+    "mestecko_palermo", ("citizen", "detective", "mafia"), ("mafia", "detective"), ("mafia", "detective")
+)
+SCRIPTS[PALERMO.id] = PALERMO
+SCRIPT_NAMES[PALERMO.id] = "Mestečko Palermo"
+ROLES.update(
+    {
+        "citizen": Role("citizen", "Citizen", "town", "Discuss clues and vote to remove the Mafia."),
+        "detective": Role(
+            "detective",
+            "Detective",
+            "town",
+            "Each night privately check another living player for Mafia membership.",
+        ),
+        "mafia": Role(
+            "mafia",
+            "Mafia",
+            "mafia",
+            "Know your partners. The first living Mafia member chooses one victim each night.",
+        ),
+    }
+)
+
+
+def palermo_roles(count: int) -> list[str]:
+    mafia = count // 4
+    return ["mafia"] * mafia + ["detective"] + ["citizen"] * (count - mafia - 1)

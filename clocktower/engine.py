@@ -34,7 +34,7 @@ class Player:
     def alignment(self) -> str:
         if self.changed_alignment:
             return self.changed_alignment
-        return "evil" if ROLES[self.role].team in ("minion", "demon") else "good"
+        return "evil" if ROLES[self.role].team in ("minion", "demon", "mafia") else "good"
 
 
 @dataclass
@@ -88,23 +88,13 @@ class Engine:
             if p.role == "drunk":
                 p.shown_role = self.rng.choice([r for r in TOWNSFOLK if r not in roles])
         self._prepare_players()
-        self.red_herring = self.rng.choice([p.id for p in self.players if p.alignment == "good"])
-        self.bluffs = self.rng.sample(
-            [
-                r
-                for r in SCRIPTS[self.config.script].roles
-                if ROLES[r].team in ("townsfolk", "outsider")
-                and r not in roles
-                and r not in [p.shown_role for p in self.players]
-            ],
-            3,
-        )
+        self._prepare_script()
         self.emit(
             "setup",
             {
                 "players": [{"id": p.id, "name": p.name} for p in self.players],
                 "script": config.script,
-                "base_counts": COUNTS[len(self.players)],
+                "base_counts": self._base_counts(),
             },
         )
         self.emit("grimoire", self.grimoire(), [])
@@ -114,6 +104,22 @@ class Engine:
             )
         self.pending: Decision | None = None
         self._flow = self._game()
+
+    def _base_counts(self):
+        return COUNTS[len(self.players)]
+
+    def _prepare_script(self):
+        self.red_herring = self.rng.choice([p.id for p in self.players if p.alignment == "good"])
+        self.bluffs = self.rng.sample(
+            [
+                r
+                for r in SCRIPTS[self.config.script].roles
+                if ROLES[r].team in ("townsfolk", "outsider")
+                and r not in [p.role for p in self.players]
+                and r not in [p.shown_role for p in self.players]
+            ],
+            3,
+        )
 
     def shown_alignment(self, p: Player) -> str:
         return p.alignment
@@ -513,7 +519,9 @@ class Engine:
                 options,
             )
             votes[p.id] = vote["yes"]
-            if vote["yes"] and not self.socially_alive(p):
+        # Do not expose a spent dead vote to players who have yet to vote.
+        for p in order:
+            if votes[p.id] and not self.socially_alive(p):
                 p.dead_vote = False
         tally = sum(votes.values())
         threshold = (sum(self.socially_alive(q) for q in self.players) + 1) // 2

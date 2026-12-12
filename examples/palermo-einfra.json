@@ -1,0 +1,65 @@
+{
+  "name": "Mestečko Palermo · Pi / e-INFRA",
+  "script": "mestecko_palermo",
+  "players": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "icon": "🦊",
+      "model": {
+        "model": "kimi-k3"
+      }
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "persona": "builtin:skeptic",
+      "icon": "🐳",
+      "model": {
+        "model": "glm-5.3"
+      }
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "persona": "builtin:diplomat",
+      "icon": "🦉",
+      "model": {
+        "model": "deepseek-v4.1-flash"
+      }
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "persona": "builtin:interrogator",
+      "icon": "🐙",
+      "model": {
+        "model": "qwen3.8-27b"
+      }
+    },
+    {
+      "id": "p5",
+      "name": "Player 5",
+      "persona": "builtin:observer",
+      "icon": "🦁",
+      "model": {
+        "model": "qwen3.8-flash-next"
+      }
+    }
+  ],
+  "defaults": {
+    "provider": "einfra",
+    "model": "kimi-k3",
+    "max_output_tokens": 1024,
+    "context_tokens": 64000,
+    "timeout_seconds": 45.0,
+    "retries": 0
+  },
+  "limits": {
+    "action_retries": 1
+  },
+  "conversations": {
+    "rounds": 1,
+    "max_message_chars": 500
+  }
+}

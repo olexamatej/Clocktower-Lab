@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .roles import COUNTS, ROLES, SCRIPTS, SV_RUN_ROLES
+from .roles import COUNTS, ROLES, SCRIPTS, SV_RUN_ROLES, palermo_roles
 
 
 class StrictModel(BaseModel):
@@ -46,6 +46,8 @@ class ModelConfig(StrictModel):
         allowed = {"temperature", "top_p", "stop"}
         if self.provider in ("openai", "compatible", "einfra"):
             allowed |= {"seed", "frequency_penalty", "presence_penalty"}
+        if self.provider in ("compatible", "einfra"):
+            allowed.add("thinking_token_budget")
         if self.provider == "anthropic":
             allowed |= {"top_k"}
         if self.provider == "openai" and self.model.startswith(("o1", "o3", "o4", "gpt-5")):
@@ -72,6 +74,10 @@ class ModelConfig(StrictModel):
                     raise ValueError("reasoning_effort must be low, medium, or high")
             elif not isinstance(value, (int, float)) or isinstance(value, bool):
                 raise ValueError(f"{key} must be numeric")
+            elif key == "thinking_token_budget" and (
+                not isinstance(value, int) or not 0 <= value < self.max_output_tokens
+            ):
+                raise ValueError("Thinking budget must be a nonnegative integer below the output limit")
             elif key == "temperature" and not 0 <= value <= (1 if self.provider == "anthropic" else 2):
                 raise ValueError("temperature is outside provider range")
             elif key == "top_p" and not 0 <= value <= 1:
@@ -91,6 +97,7 @@ class PlayerConfig(StrictModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     name: str = Field(min_length=1, max_length=60)
     persona: str = "builtin:analyst"
+    icon: str | None = Field(default=None, min_length=1, max_length=12)
     model: dict = Field(default_factory=dict)
 
 
@@ -122,7 +129,9 @@ class Conversations(StrictModel):
 class GameConfig(StrictModel):
     version: Literal[1] = 1
     name: str = Field(default="Trouble in Ravenswood", min_length=1, max_length=100)
-    script: Literal["trouble_brewing", "bad_moon_rising", "sects_and_violets"] = "trouble_brewing"
+    script: Literal["trouble_brewing", "bad_moon_rising", "sects_and_violets", "mestecko_palermo"] = (
+        "trouble_brewing"
+    )
     seed: int = 42
     players: list[PlayerConfig] = Field(min_length=5, max_length=15)
     defaults: ModelConfig = Field(default_factory=ModelConfig)
@@ -167,6 +176,10 @@ class GameConfig(StrictModel):
             and (self.roles is None or "godfather" in self.roles)
         ):
             raise ValueError("Godfather cannot remove an Outsider from a zero-Outsider setup")
+        if self.script == "mestecko_palermo":
+            if self.roles is not None and sorted(self.roles) != sorted(palermo_roles(len(self.players))):
+                raise ValueError("Palermo requires one Detective, one Mafia per four seats and Citizens")
+            return self
         if self.roles is not None:
             if len(self.roles) != len(self.players) or len(set(self.roles)) != len(self.roles):
                 raise ValueError("Choose one unique character for each seat")
